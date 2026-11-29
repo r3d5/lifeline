@@ -1,0 +1,25 @@
+{
+  "package_id": "io.lifeline.g2",
+  "edition": "202601",
+  "name": "Lifeline",
+  "version": "0.1.0",
+  "min_app_version": "2.0.0",
+  "min_sdk_version": "0.0.14",
+  "entrypoint": "index.html",
+  "permissions": [
+    {
+      "name": "g2-microphone",
+      "desc": "Listens to the call you are on to spot scam tactics. Audio goes only to your own Lifeline server."
+    },
+    {
+      "name": "network",
+      "desc": "Talks to your Lifeline server for risk checks and messages from your trusted person.",
+      "whitelist": [
+        "http://localhost:8788"
+      ]
+    }
+  ],
+  "supported_languages": [
+    "en"
+  ]
+}

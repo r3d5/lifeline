@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lifeline setup</title>
+<style>
+  :root { --bg:#0b0f0c; --card:#131a15; --line:#22302a; --fg:#e6f2ea; --dim:#8aa396; --acc:#3ee07a; --warn:#ffb347; --bad:#ff6b6b; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 -apple-system, system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 22px; margin: 0 0 4px; } h1 span { color: var(--acc); }
+  .sub { color: var(--dim); margin: 0 0 20px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 15px; margin: 0 0 10px; display:flex; gap:8px; align-items:center; }
+  h2 .n { color: var(--bg); background: var(--acc); border-radius: 50%; width: 20px; height: 20px; display:inline-grid; place-items:center; font-size: 12px; }
+  input, button { font: inherit; color: var(--fg); background: #0e1410; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  button { background: var(--acc); color: #04140a; border: 0; font-weight: 600; cursor: pointer; }
+  button.ghost { background: transparent; color: var(--dim); border: 1px solid var(--line); }
+  .row { display:flex; gap:8px; flex-wrap: wrap; align-items:center; margin: 6px 0; }
+  .ok { color: var(--acc); } .err { color: var(--bad); } .warn { color: var(--warn); } .dim { color: var(--dim); font-size: 13px; }
+  .code { font: 700 40px ui-monospace, monospace; letter-spacing: 8px; color: var(--acc); }
+  a { color: var(--acc); word-break: break-all; }
+  pre { white-space: pre-wrap; background:#000; color: var(--acc); border:1px solid var(--line); border-radius:8px; padding:12px; font: 14px/1.5 ui-monospace, Menlo, monospace; min-height: 120px; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Life<span>line</span></h1>
+  <p class="sub">A scam alarm for live calls on Even G2, with a trusted person one tap away on Telegram.</p>
+
+  <section id="login">
+    <h2>Admin login</h2>
+    <form class="row" onsubmit="login(event)">
+      <input id="pw" type="password" placeholder="ADMIN_PASSWORD" autocomplete="current-password" required>
+      <button>Log in</button> <span id="loginMsg" class="err"></span>
+    </form>
+  </section>
+
+  <div id="app" class="hidden">
+    <section>
+      <h2>Status</h2>
+      <div id="keys"></div>
+    </section>
+
+    <section>
+      <h2><span class="n">1</span>Your trusted person</h2>
+      <p class="dim">Send this private link to someone you trust (your son, daughter, a friend). They open it in Telegram and press Start. When you tap your glasses during a suspicious call, they get the details and can answer straight onto your lens.</p>
+      <div id="invite"></div>
+      <p id="guardians"></p>
+      <div class="row">
+        <label><input type="checkbox" id="auto" onchange="saveAuto()"> Alert them automatically when a call looks like a scam</label>
+      </div>
+    </section>
+
+    <section>
+      <h2><span class="n">2</span>Pair your glasses</h2>
+      <p class="dim">Open Lifeline in the Even Realities app and enter this code.</p>
+      <div class="row"><button onclick="newCode()">Show pairing code</button> <span class="code" id="pcode"></span></div>
+      <p class="dim"><span id="devices"></span> <button class="ghost" onclick="revoke()">Unpair all</button></p>
+    </section>
+
+    <section>
+      <h2><span class="n">3</span>Try it</h2>
+      <p class="dim">Plays a scripted call through the same pipeline as live speech (skipping speech-to-text). Watch the glasses.</p>
+      <div class="row"><button onclick="demo('scam')">Play scam call</button> <button class="ghost" onclick="demo('safe')">Play normal call</button></div>
+      <pre id="live"></pre>
+    </section>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id)
+const api = async (path, body) => {
+  const r = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const j = await r.json().catch(() => ({}))
+  if (r.status === 401 && path.startsWith('/setup/api')) { show(false); throw new Error('login') }
+  return j
+}
+const show = authed => { $('login').classList.toggle('hidden', authed); $('app').classList.toggle('hidden', !authed) }
+
+async function login(e) {
+  e.preventDefault()
+  const r = await fetch('/setup/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('pw').value }) })
+  if (!r.ok) return ($('loginMsg').textContent = 'Wrong password')
+  show(true); loop()
+}
+
+async function refresh() {
+  const s = await api('/setup/api/status')
+  show(true)
+  const k = s.keys
+  const item = (on, label, off) => `<div class="${on ? 'ok' : 'err'}">${on ? '✓' : '✕'} ${label}${on ? '' : ' · ' + off}</div>`
+  $('keys').innerHTML = item(k.groq, 'Speech-to-text (Groq Whisper)', 'set GROQ_API_KEY') +
+    item(k.anthropic, 'Scam analysis (Claude)', 'set ANTHROPIC_API_KEY; instant rules still work') +
+    item(k.telegram && s.bot.username, 'Telegram bot' + (s.bot.username ? ' @' + esc(s.bot.username) : ''), s.bot.error ? esc(s.bot.error) : 'set TELEGRAM_BOT_TOKEN')
+  $('invite').innerHTML = s.bot.invite ? `<p><a href="${esc(s.bot.invite)}" target="_blank">${esc(s.bot.invite)}</a></p>` : '<p class="dim">Appears once the bot is configured.</p>'
+  $('guardians').innerHTML = s.guardians.length ? `<span class="ok">Linked: ${s.guardians.map(esc).join(', ')}</span> <button class="ghost" onclick="clearGuardians()">Remove all + new link</button>` : '<span class="dim">Nobody linked yet.</span>'
+  $('auto').checked = s.autoAlert
+  $('devices').textContent = `${s.devices} device(s) paired.`
+  if (s.pairing) $('pcode').textContent = s.pairing.code
+  const v = s.view, a = v.assessment
+  $('live').textContent = [
+    `${v.listening ? '● listening' : '○ idle'} · risk ${a.risk.toUpperCase()}${a.scamType ? ' · ' + a.scamType : ''}`,
+    a.tactic && `Red flag: ${a.tactic}`, a.say && `Say: “${a.say}”`,
+    v.alertedAt ? `✓ ${v.guardian || 'trusted person'} alerted` : '',
+    v.message ? `${v.message.from}: ${v.message.text}` : '',
+    '', v.tail ? '…' + v.tail : '',
+  ].filter(x => x !== false).join('\n')
+}
+async function loop() { await refresh().catch(() => {}); setTimeout(loop, 1500) }
+async function saveAuto() { await api('/setup/api/settings', { autoAlert: $('auto').checked }) }
+async function clearGuardians() { await api('/setup/api/guardians/clear', {}); refresh() }
+async function newCode() { $('pcode').textContent = (await api('/setup/api/pairing', {})).code }
+async function revoke() { await api('/setup/api/devices/revoke', {}); refresh() }
+async function demo(script) { await api('/setup/api/demo', { script }) }
+const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]))
+refresh().then(loop).catch(() => show(false))
+</script>
+</body>
+</html>
