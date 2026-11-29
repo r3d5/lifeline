@@ -4,7 +4,7 @@
 
 Track: **Messaging & News** (Telegram), also entered for **Best Telegram integration**. Uses Claude (AI Assistants & Work) for the risk analysis.
 
-**Demo video (2 min):** https://youtu.be/5La88k8_sQo
+**Demo video:** https://youtu.be/5La88k8_sQo
 
 ![Lifeline on the G2 lens](docs/danger.png)
 
