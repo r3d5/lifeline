@@ -6,7 +6,7 @@ import { getSignedCookie, setSignedCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { analyze } from './analyze.ts'
 import { Bot } from './bot.ts'
-import { SAFE_CALL, SCAM_TURNS } from './demo.ts'
+import { LENS, SAFE_CALL, SCAM_TURNS } from './demo.ts'
 import { Session } from './session.ts'
 import { level, transcribe } from './stt.ts'
 import { save, state } from './store.ts'
@@ -96,7 +96,8 @@ app.post('/setup/api/demo', async c => {
       await session.ingest(t.caller)
       await wait(t.hold)
       if (run !== demoRun) return
-      if (t.wearer) await session.ingest(t.wearer)
+      const reply = t.wearer === LENS ? session.view().assessment.say : t.wearer
+      if (reply) await session.ingest(reply)
       await wait(1.5)
     }
   })()

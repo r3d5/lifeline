@@ -41,7 +41,7 @@ export class Session {
   version = 0
   private inflight: Promise<void> | null = null
   private dirty = false
-  private lastNotified = ''
+  private notified = new Set<string>()
 
   constructor(private hooks: Hooks) {}
 
@@ -56,7 +56,7 @@ export class Session {
     this.assessment = CLEAR
     this.alertedAt = 0
     this.message = null
-    this.lastNotified = ''
+    this.notified.clear()
     this.version++
   }
 
@@ -73,7 +73,7 @@ export class Session {
     this.lines.push(text)
     if (this.lines.length > 80) this.lines.shift()
     // Rules scan the latest text plus a little context, so a phrase split across chunks still matches.
-    await this.apply(quickFlags(this.lines.slice(-2).join(' ')))
+    await this.apply(quickFlags(this.lines.slice(-2).join(' ')), true)
     this.kick()
   }
 
@@ -95,7 +95,7 @@ export class Session {
             console.error('[analyze]', (e as Error).message)
             return null
           })
-          if (a) await this.apply(a)
+          if (a) await this.apply(a, false)
         } while (this.dirty)
       } finally {
         this.inflight = null
@@ -103,19 +103,20 @@ export class Session {
     })()
   }
 
-  private async apply(next: Assessment) {
+  private async apply(next: Assessment, fromRules: boolean) {
     const before = this.assessment
     this.assessment = merge(before, next)
     if (JSON.stringify(before) !== JSON.stringify(this.assessment)) this.version++
-    const a = this.assessment
-    if (a.risk === 'clear') return
+    if (this.assessment.risk === 'clear') return
     if (this.alertedAt) {
-      // The trusted person is already watching: forward each new red flag.
-      if (a.tactic && a.tactic !== this.lastNotified && RANK[a.risk] >= RANK[before.risk]) {
-        this.lastNotified = a.tactic
-        await this.hooks.notify(a, this.transcript, 'update').catch(e => console.error('[notify]', e.message))
+      // The trusted person is already watching: forward each new red flag, even when the lens
+      // card stays the same. Rule tactics are fixed strings, so this never repeats one.
+      const flag = RANK[this.assessment.risk] > RANK[before.risk] ? this.assessment.tactic : fromRules ? next.tactic : ''
+      if (flag && !this.notified.has(flag)) {
+        this.notified.add(flag)
+        await this.hooks.notify({ ...this.assessment, tactic: flag }, this.transcript, 'update').catch(e => console.error('[notify]', e.message))
       }
-    } else if (a.risk === 'danger' && this.hooks.autoAlert()) {
+    } else if (this.assessment.risk === 'danger' && this.hooks.autoAlert()) {
       await this.alert()
     }
   }
@@ -125,7 +126,7 @@ export class Session {
     const a = this.assessment.risk === 'clear' ? { ...this.assessment, summary: 'No red flag detected yet, but they want you to listen in.' } : this.assessment
     await this.hooks.notify(a, this.transcript, 'alert')
     this.alertedAt = Date.now()
-    this.lastNotified = a.tactic
+    this.notified.add(a.tactic)
     this.version++
   }
 

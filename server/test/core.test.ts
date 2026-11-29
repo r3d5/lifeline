@@ -85,3 +85,16 @@ test('guardian reply shows on the view and can be dismissed', () => {
   s.dismissMessage()
   assert.equal(s.view().message, null)
 })
+
+test('lens card is stable: Claude rewording the same level only adds the scheme name', async () => {
+  const model: Assessment = { risk: 'danger', scamType: 'Crypto support scam', tactic: 'Requests your one-time passcode', say: 'Please contact Binance via the app.', summary: 'Caller wants the code.' }
+  const { s } = session({ analyze: model })
+  await s.ingest('Can you read me the code?')
+  const shown = { ...s.view().assessment }
+  await s.settle()
+  const a = s.view().assessment
+  assert.equal(a.tactic, shown.tactic)
+  assert.equal(a.say, shown.say)
+  assert.equal(a.scamType, 'Crypto support scam')
+  assert.equal(a.summary, 'Caller wants the code.')
+})

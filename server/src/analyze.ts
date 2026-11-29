@@ -19,13 +19,15 @@ const SYSTEM = `You protect a person from scams and manipulation during a live c
 speaker labels; it mixes the other party and the wearer, and may contain recognition errors.
 
 Decide the risk:
-- "danger": a concrete scam move: asking for a security/verification code, password, PIN or
-  seed phrase; payment by gift card, crypto, crypto ATM or wire to a "safe account"; installing
-  remote-access apps; impersonating a bank, police, tax office, tech support or relative AND
-  asking for money or credentials; investment "opportunities" with guaranteed returns that ask
-  for a transfer.
-- "caution": pressure without a concrete ask yet: urgency, threats (arrest, frozen account),
-  secrecy ("don't tell your bank"), unexpected prize or refund, an unknown "relative in trouble".
+- "danger": ONLY when the transcript contains an explicit request: read out or share a
+  security/verification code, password, PIN or seed phrase; pay by gift card, crypto, crypto
+  ATM or wire to a "safe account"; send or transfer money; install a remote-access app; or a
+  guaranteed-return investment asking for a transfer. Impersonation, alarming news or urgency
+  without such a request is NOT danger yet.
+- "caution": warning signs without an explicit request yet: an unexpected call claiming to be
+  a bank, exchange, police, tax office or tech support; "suspicious activity on your account";
+  urgency; threats (arrest, frozen account); secrecy ("don't tell your bank"); an unexpected
+  prize or refund; an unknown "relative in trouble".
 - "clear": an ordinary conversation. Most conversations are clear. Never flag normal talk about
   money, banks or crypto by itself.
 
