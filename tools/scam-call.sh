@@ -6,10 +6,14 @@
 # the line the lens is showing, fetched live from the server.
 # Usage: tools/scam-call.sh [caller-voice] [wearer-voice]
 #   needs LIFELINE_TOKEN (a paired device token) or app/.env.local with VITE_DEV_TOKEN
+# At the end it taps the glasses once (alerting the trusted person) through the simulator's
+# automation port, if one is running (SIM_AUTOMATION, default http://127.0.0.1:9898).
+# Set NO_TAP=1 to tap yourself.
 set -e
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 SERVER="${LIFELINE_SERVER:-http://localhost:8788}"
 TOKEN="${LIFELINE_TOKEN:-$(sed -n 's/^VITE_DEV_TOKEN=//p' "$ROOT/app/.env.local" 2>/dev/null)}"
+SIM="${SIM_AUTOMATION:-http://127.0.0.1:9898}"
 CALLER="${1:-Daniel}"
 WEARER="${2:-Samantha}"
 
@@ -31,3 +35,8 @@ while IFS="$(printf '\t')" read -r hold caller wearer; do
   fi
   sleep 1.5
 done
+
+if [ -z "$NO_TAP" ] && curl -s --max-time 2 "$SIM/api/ping" | grep -q pong; then
+  echo "TAP: alerting the trusted person"
+  curl -s -X POST "$SIM/api/input" -H 'Content-Type: application/json' -d '{"action":"click"}' >/dev/null
+fi
