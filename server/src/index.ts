@@ -6,7 +6,7 @@ import { getSignedCookie, setSignedCookie } from 'hono/cookie'
 import { cors } from 'hono/cors'
 import { analyze } from './analyze.ts'
 import { Bot } from './bot.ts'
-import { SAFE_CALL, SCAM_CALL } from './demo.ts'
+import { SAFE_CALL, SCAM_TURNS } from './demo.ts'
 import { Session } from './session.ts'
 import { level, transcribe } from './stt.ts'
 import { save, state } from './store.ts'
@@ -82,21 +82,25 @@ app.post('/setup/api/devices/revoke', c => {
   return c.json({ ok: true })
 })
 
-/** Feed a scripted call through the same pipeline as live speech, one line every few seconds. */
+/** Feed a scripted call through the same pipeline as live speech, with the same pauses as tools/scam-call.sh. */
 let demoRun = 0
 app.post('/setup/api/demo', async c => {
   const { script } = await c.req.json<{ script: 'scam' | 'safe' }>()
-  const lines = script === 'safe' ? SAFE_CALL : SCAM_CALL
+  const turns = script === 'safe' ? SAFE_CALL.map(caller => ({ caller, hold: 4, wearer: '' })) : SCAM_TURNS
   const run = ++demoRun
+  const wait = (s: number) => new Promise(r => setTimeout(r, s * 1000))
   session.start()
   void (async () => {
-    for (const line of lines) {
+    for (const t of turns) {
       if (run !== demoRun) return
-      await session.ingest(line)
-      await new Promise(r => setTimeout(r, 4000))
+      await session.ingest(t.caller)
+      await wait(t.hold)
+      if (run !== demoRun) return
+      if (t.wearer) await session.ingest(t.wearer)
+      await wait(1.5)
     }
   })()
-  return c.json({ ok: true, lines: lines.length })
+  return c.json({ ok: true, turns: turns.length })
 })
 
 // ── glasses app API (paired device) ─────────────────────────────────────
